@@ -13,6 +13,9 @@ interface FoundItemRepository {
 
     suspend fun getClaims(): List<Claim>
 
+    /** Staff-only profile display names for claimant IDs; student-facing claims remain unchanged. */
+    suspend fun getStaffClaimantNames(claimantIds: List<String>): Map<String, String> = emptyMap()
+
     suspend fun addClaim(claim: Claim)
 
     suspend fun reviewClaim(

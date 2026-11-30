@@ -2,7 +2,6 @@
 package com.example.mockup_mobapp
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -28,11 +27,16 @@ import com.example.mockup_mobapp.ui.screens.AuthScreen
 import androidx.compose.material3.CircularProgressIndicator
 import com.example.mockup_mobapp.data.remote.AuthService
 import com.example.mockup_mobapp.data.remote.SupabaseFoundItemRepository
+import com.example.mockup_mobapp.data.remote.SupabaseClaimDisputeRepository
 import com.example.mockup_mobapp.data.remote.SupabaseProfileRepository
 import com.example.mockup_mobapp.data.model.UserProfile
+import com.example.mockup_mobapp.data.model.UserRole
+import com.example.mockup_mobapp.domain.repository.ClaimDisputeRepository
 
 //staff
 import com.example.mockup_mobapp.ui.screens.StaffClaimScreen
+import com.example.mockup_mobapp.ui.screens.ClaimDisputeScreen
+import com.example.mockup_mobapp.ui.theme.LostFoundTheme
 
 //supabase
 import com.example.mockup_mobapp.data.remote.supabase
@@ -106,25 +110,13 @@ fun App(database: AppDatabase) {
             }
         }
     }
-    var supabaseStatus by remember {
-        mutableStateOf("Checking Supabase connection...")
-    }
-
     LaunchedEffect(Unit) {
         try {
             withTimeout(15_000) {
                 supabase.from("items").select()
             }
-
-            supabaseStatus = "Supabase connection successful!"
+            println("Supabase connectivity check succeeded.")
         } catch (e: Exception) {
-            supabaseStatus = buildString {
-                appendLine("Connection failed")
-                appendLine("Type: ${e::class.simpleName}")
-                appendLine("Message: ${e.message}")
-                appendLine("Cause: ${e.cause?.message}")
-            }
-
             e.printStackTrace()
         }
     }
@@ -134,6 +126,7 @@ fun App(database: AppDatabase) {
 
         SupabaseFoundItemRepository(localRepository)
     }
+    val claimDisputeRepository = remember { SupabaseClaimDisputeRepository() }
 
     var currentScreen by remember {
         mutableStateOf(Screen.HOME)
@@ -142,8 +135,9 @@ fun App(database: AppDatabase) {
     var selectedItem by remember {
         mutableStateOf<FoundItem?>(null)
     }
+    var itemsRefreshSignal by remember { mutableStateOf(0) }
 
-    MaterialTheme {
+    LostFoundTheme {
     when {
         isCheckingAuth -> {
             Box(
@@ -194,11 +188,14 @@ fun App(database: AppDatabase) {
                         onNavigate = { currentScreen = it },
                         modifier = Modifier.weight(1f),
                         selectedItem = selectedItem,
+                        itemsRefreshSignal = itemsRefreshSignal,
+                        onReportSubmitted = { itemsRefreshSignal++ },
                         profile = requireNotNull(profile),
                         onItemSelected = { item ->
                             selectedItem = item
                         },
-                        itemRepository = itemRepository
+                        itemRepository = itemRepository,
+                        claimDisputeRepository = claimDisputeRepository
                     )
                 }
             } else {
@@ -208,11 +205,14 @@ fun App(database: AppDatabase) {
                         onNavigate = { currentScreen = it },
                         modifier = Modifier.weight(1f),
                         selectedItem = selectedItem,
+                        itemsRefreshSignal = itemsRefreshSignal,
+                        onReportSubmitted = { itemsRefreshSignal++ },
                         profile = requireNotNull(profile),
                         onItemSelected = { item ->
                             selectedItem = item
                         },
-                        itemRepository = itemRepository
+                        itemRepository = itemRepository,
+                        claimDisputeRepository = claimDisputeRepository
                     )
 
                     AppNavigation(
@@ -223,16 +223,10 @@ fun App(database: AppDatabase) {
                     )
                 }
             }
-                        Text(
-                text = supabaseStatus,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(8.dp)
-            )
             } // BoxWithConstraints
         } // else
     } // when
-} // MaterialTheme
+} // LostFoundTheme
 } // App
 
 @Composable
@@ -241,9 +235,12 @@ fun ScreenContent(
     onNavigate: (Screen) -> Unit,
     modifier: Modifier = Modifier,
     selectedItem: FoundItem?,
+    itemsRefreshSignal: Int,
+    onReportSubmitted: () -> Unit,
     profile: UserProfile,
     onItemSelected: (FoundItem) -> Unit,
     itemRepository: FoundItemRepository,
+    claimDisputeRepository: ClaimDisputeRepository,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val authorizedScreen = if (isScreenAuthorized(currentScreen, profile.role)) currentScreen else Screen.HOME
@@ -254,13 +251,19 @@ fun ScreenContent(
     Box(modifier = modifier.fillMaxSize()) {
         when (authorizedScreen) {
             Screen.HOME -> HomeScreen(
+                showReportAction = isScreenAuthorized(Screen.REPORT_ITEM, profile.role),
+                onItemSelected = { item ->
+                    onItemSelected(item)
+                    onNavigate(Screen.ITEM_DETAILS)
+                },
                 onFindItem = {
                     onNavigate(Screen.FIND_ITEM)
                 },
                 onReportItem = {
                     onNavigate(Screen.REPORT_ITEM)
                 },
-                repository = itemRepository
+                repository = itemRepository,
+                refreshSignal = itemsRefreshSignal
             )
 
             Screen.FIND_ITEM -> FindItemScreen(
@@ -276,6 +279,7 @@ fun ScreenContent(
                 ReportItemScreen(
                     repository = itemRepository,
                     onGoHome = {
+                        onReportSubmitted()
                         onNavigate(Screen.HOME)
                     }
                 )
@@ -287,7 +291,22 @@ fun ScreenContent(
                         repository = itemRepository,
                         onReportProblem = {
                             onNavigate(Screen.REPORT_PROBLEM)
-                        }
+                        },
+                        canReportClaimConcern = profile.role == UserRole.STUDENT,
+                        onReportClaimConcern = { onNavigate(Screen.CLAIM_DISPUTE) }
+                    )
+                }
+            }
+
+            Screen.CLAIM_DISPUTE -> {
+                selectedItem?.let { item ->
+                    ClaimDisputeScreen(
+                        itemId = item.id,
+                        currentUserId = profile.id,
+                        userRole = profile.role,
+                        repository = claimDisputeRepository,
+                        onBack = { onNavigate(Screen.ITEM_DETAILS) },
+                        onSubmitted = { onNavigate(Screen.ITEM_DETAILS) }
                     )
                 }
             }
@@ -306,6 +325,7 @@ fun ScreenContent(
             Screen.MY_ACTIVITY ->
                 MyActivityScreen(
                     repository = itemRepository,
+                    claimDisputeRepository = claimDisputeRepository,
                     currentUserId = profile.id,
                     userRole = profile.role
                 )
@@ -322,7 +342,9 @@ fun ScreenContent(
 
             Screen.STAFF_CLAIMS ->
                 StaffClaimScreen(
-                    repository = itemRepository
+                    repository = itemRepository,
+                    disputeRepository = claimDisputeRepository,
+                    userRole = profile.role
                 )
             
                 

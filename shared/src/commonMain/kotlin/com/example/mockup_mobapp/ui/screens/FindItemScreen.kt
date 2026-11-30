@@ -1,25 +1,28 @@
-
 package com.example.mockup_mobapp.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,11 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
-
 import com.example.mockup_mobapp.data.model.FoundItem
 import com.example.mockup_mobapp.data.model.ItemStatus
 import com.example.mockup_mobapp.domain.repository.FoundItemRepository
+import com.example.mockup_mobapp.ui.components.AppCard
+import com.example.mockup_mobapp.ui.components.StatusBadge
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun FindItemScreen(
@@ -43,24 +47,19 @@ fun FindItemScreen(
     onBack: () -> Unit = {},
     onItemSelected: (FoundItem) -> Unit = {},
 ) {
-    var items by remember {
-        mutableStateOf<List<FoundItem>>(emptyList())
-    }
-
+    var items by remember { mutableStateOf<List<FoundItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableStateOf(0) }
 
-    // Fetch items whenever the repository or refresh key changes.
     LaunchedEffect(repository, refreshKey) {
         isLoading = true
         errorMessage = null
-
         try {
             items = repository.getFoundItems()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
             errorMessage = "Unable to load items. Please check your connection and try again."
         } finally {
             isLoading = false
@@ -73,232 +72,199 @@ fun FindItemScreen(
     var selectedTab by remember { mutableStateOf(0) }
 
     val categories = listOf(
-        "All Categories",
-        "Electronics",
-        "Bags",
-        "IDs",
-        "Clothing",
-        "Accessories",
-        "Other"
+        "All Categories", "Electronics", "Bags", "IDs", "Clothing", "Accessories", "Other"
     )
-
     val locations = listOf(
-        "All Locations",
-        "Library",
-        "Computer Laboratory",
-        "Cafeteria",
-        "Main Building"
+        "All Locations", "Library", "Computer Laboratory", "Cafeteria", "Main Building"
     )
 
     val filteredItems = items.filter { item ->
-
-        val matchesSearch =
-            item.itemName.contains(searchQuery, ignoreCase = true) ||
+        val matchesSearch = item.itemName.contains(searchQuery, ignoreCase = true) ||
             item.description.contains(searchQuery, ignoreCase = true)
-
-        val matchesCategory =
-            selectedCategory == "All Categories" ||
-            item.category == selectedCategory
-
-        val matchesLocation =
-            selectedLocation == "All Locations" ||
-            item.location == selectedLocation
-
+        val matchesCategory = selectedCategory == "All Categories" || item.category == selectedCategory
+        val matchesLocation = selectedLocation == "All Locations" || item.location == selectedLocation
         val selectedStatus = when (selectedTab) {
             0 -> ItemStatus.AVAILABLE
             1 -> ItemStatus.CLAIM_PENDING
             else -> ItemStatus.RETURNED
         }
-        val matchesStatus = item.status == selectedStatus
-
-        matchesStatus && matchesSearch && matchesCategory && matchesLocation
+        item.status == selectedStatus && matchesSearch && matchesCategory && matchesLocation
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        TextButton(onClick = onBack) {
-            Text("← Back to Home")
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            text = "Find an Item",
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        Text(
-            text = "Search for an item that you may have lost.",
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            label = { Text("Search item name or keyword") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = "Filter Items",
-            style = MaterialTheme.typography.titleMedium
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        FilterDropdown(
-            label = "Category",
-            options = categories,
-            selectedOption = selectedCategory,
-            onOptionSelected = { selectedCategory = it }
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        FilterDropdown(
-            label = "Location",
-            options = locations,
-            selectedOption = selectedLocation,
-            onOptionSelected = { selectedLocation = it }
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        TextButton(
-            onClick = {
-                searchQuery = ""
-                selectedCategory = "All Categories"
-                selectedLocation = "All Locations"
-            }
+        val wideLayout = maxWidth >= 600.dp
+        Column(
+            modifier = Modifier
+                .widthIn(max = 900.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
-            Text("Reset Filters")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        TabRow(selectedTabIndex = selectedTab) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = { Text("Available") }
+            TextButton(onClick = onBack) { Text("← Back to Home") }
+            Spacer(Modifier.height(8.dp))
+            Text("Find an Item", style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Search the latest items reported to the SIT Department.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Spacer(Modifier.height(20.dp))
 
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = { Text("Claim Pending") }
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = { Text("Search items") },
+                placeholder = { Text("Name or description") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
             )
+            Spacer(Modifier.height(16.dp))
+            Text("Filter items", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
 
-            Tab(
-                selected = selectedTab == 2,
-                onClick = { selectedTab = 2 },
-                text = { Text("Returned") }
-            )
-        }
+            if (wideLayout) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FilterDropdown(
+                        label = "Category",
+                        options = categories,
+                        selectedOption = selectedCategory,
+                        onOptionSelected = { selectedCategory = it },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterDropdown(
+                        label = "Location",
+                        options = locations,
+                        selectedOption = selectedLocation,
+                        onOptionSelected = { selectedLocation = it },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterDropdown(
+                        "Category", categories, selectedCategory,
+                        onOptionSelected = { selectedCategory = it }
+                    )
+                    FilterDropdown(
+                        "Location", locations, selectedLocation,
+                        onOptionSelected = { selectedLocation = it }
+                    )
+                }
+            }
 
-        Spacer(modifier = Modifier.height(12.dp))
+            TextButton(
+                onClick = {
+                    searchQuery = ""
+                    selectedCategory = "All Categories"
+                    selectedLocation = "All Locations"
+                }
+            ) { Text("Reset filters") }
 
-        when {
-            isLoading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+            PrimaryScrollableTabRow(selectedTabIndex = selectedTab) {
+                listOf("Available", "Claim Pending", "Returned").forEachIndexed { index, label ->
+                    Tab(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        text = { Text(label, style = MaterialTheme.typography.labelLarge) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+
+            when {
+                isLoading -> AppCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         CircularProgressIndicator()
-                        Text("Loading items...")
+                        Spacer(Modifier.width(12.dp))
+                        Text("Loading items…")
                     }
                 }
-            }
 
-            errorMessage != null -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Something went wrong",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-
-                    Text(
-                        text = errorMessage!!,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-
-                    Button(
-                        onClick = { refreshKey++ }
+                errorMessage != null -> AppCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Try Again")
+                        Text("Items are unavailable", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            errorMessage!!,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(onClick = { refreshKey++ }) { Text("Try again") }
                     }
                 }
-            }
 
-            else -> {
-                Text(
-                    text = "Items (${filteredItems.size})",
-                    style = MaterialTheme.typography.titleLarge
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (filteredItems.isEmpty()) {
-                    Text(
-                        text = "No matching items found.",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-
-                    Text(
-                        text = "Try another keyword or reset your filters.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                } else {
-                    filteredItems.forEach { item ->
-                        Card(
-                            onClick = {
-                                onItemSelected(item)
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 12.dp)
-                        ) {
+                else -> {
+                    Text("Items (${filteredItems.size})", style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(12.dp))
+                    if (filteredItems.isEmpty()) {
+                        AppCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
-                                modifier = Modifier.padding(16.dp)
+                                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                Text("No matching items", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    text = item.itemName,
-                                    style = MaterialTheme.typography.titleMedium
+                                    "Try another search or adjust your filters.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-
-                                Spacer(modifier = Modifier.height(6.dp))
-
-                                Text("Category: ${item.category}")
-                                Text("Location: ${item.location}")
-                                Text("Date Found: ${item.dateFound}")
-
-                                Spacer(modifier = Modifier.height(6.dp))
-
-                                Text(
-                                    text = item.description,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
+                                TextButton(onClick = {
+                                    searchQuery = ""
+                                    selectedCategory = "All Categories"
+                                    selectedLocation = "All Locations"
+                                }) { Text("Clear search and filters") }
+                            }
+                        }
+                    } else {
+                        filteredItems.forEach { item ->
+                            AppCard(
+                                onClick = { onItemSelected(item) },
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            item.itemName,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        StatusBadge(item.status.name)
+                                    }
+                                    Text(
+                                        item.category,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        "Found at ${item.location} · ${item.dateFound}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (item.description.isNotBlank()) {
+                                        Text(
+                                            item.description,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -313,30 +279,32 @@ private fun FilterDropdown(
     label: String,
     options: List<String>,
     selectedOption: String,
-    onOptionSelected: (String) -> Unit
+    onOptionSelected: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
-
-    Box {
-        Button(
-            onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("$label: $selectedOption")
-        }
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option) },
-                    onClick = {
-                        onOptionSelected(option)
-                        expanded = false
-                    }
-                )
+    Column(modifier = modifier) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        Box {
+            OutlinedButton(
+                onClick = { expanded = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(selectedOption, maxLines = 1)
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                options.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option) },
+                        onClick = {
+                            onOptionSelected(option)
+                            expanded = false
+                        }
+                    )
+                }
             }
         }
     }

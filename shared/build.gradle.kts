@@ -110,10 +110,13 @@ kotlin {
             implementation(libs.compose.uiTooling)
         }
         commonMain.dependencies {
+            implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.supabase.compose.auth)
             implementation(libs.supabase.auth)
             implementation(libs.supabase.postgrest)
+            implementation(libs.supabase.storage)
+            implementation(libs.filekit.dialogs.compose)
             implementation(libs.sqldelight.runtime)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

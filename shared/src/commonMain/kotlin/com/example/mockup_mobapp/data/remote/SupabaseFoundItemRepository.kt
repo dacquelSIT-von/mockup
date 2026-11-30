@@ -12,6 +12,7 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
+import io.github.jan.supabase.postgrest.query.Order
 
 class SupabaseFoundItemRepository(
     private val localRepository: FoundItemRepository
@@ -20,7 +21,9 @@ class SupabaseFoundItemRepository(
     override suspend fun getFoundItems(): List<FoundItem> {
         val remoteItems = supabase
             .from("items")
-            .select()
+            .select {
+                order("created_at", Order.DESCENDING)
+            }
             .decodeList<SupabaseItem>()
 
         return remoteItems.map { item ->
@@ -90,6 +93,16 @@ class SupabaseFoundItemRepository(
                 createdAt = claim.createdAt
             )
         }
+    }
+
+    override suspend fun getStaffClaimantNames(claimantIds: List<String>): Map<String, String> {
+        val distinctIds = distinctClaimantIds(claimantIds)
+        if (distinctIds.isEmpty()) return emptyMap()
+
+        return supabase.postgrest.rpc(
+            function = "get_staff_claimant_names",
+            parameters = SupabaseGetStaffClaimantNamesParams(distinctIds)
+        ).decodeList<SupabaseStaffClaimantName>().toClaimantNameMap()
     }
 
     override suspend fun addClaim(claim: Claim) {

@@ -1,4 +1,3 @@
-
 package com.example.mockup_mobapp
 
 import androidx.compose.material3.NavigationBar
@@ -26,21 +25,21 @@ fun AppNavigation(
     role: UserRole
 ) {
     val navigationItems = buildList {
-        add(Triple(Screen.HOME, "Home", "⌂"))
-        add(Triple(Screen.FIND_ITEM, "Find Item", "⌕"))
+        add(Triple(Screen.HOME, "Home", "H"))
+        add(Triple(Screen.FIND_ITEM, "Find Item", "F"))
         if (role != UserRole.STAFF) {
-            add(Triple(Screen.REPORT_ITEM, "Report Found Item", "+"))
+            add(Triple(Screen.REPORT_ITEM, if (isDesktop) "Report Found Item" else "Report", "+"))
         }
         add(
             Triple(
                 Screen.MY_ACTIVITY,
                 if (role == UserRole.STAFF) "Reports" else "My Activity",
-                "▤"
+                "R"
             )
         )
-        add(Triple(Screen.MY_ACCOUNT, "My Account", "●"))
+        add(Triple(Screen.MY_ACCOUNT, if (isDesktop) "My Account" else "Account", "A"))
         if (role == UserRole.STAFF) {
-            add(Triple(Screen.STAFF_CLAIMS, "Claims to Review", "✓"))
+            add(Triple(Screen.STAFF_CLAIMS, if (isDesktop) "Claims to Review" else "Claims", "C"))
         }
     }
 
@@ -50,7 +49,7 @@ fun AppNavigation(
                 NavigationRailItem(
                     selected = currentScreen == screen,
                     onClick = { onNavigate(screen) },
-                    icon = { Text(symbol) },
+                    icon = { Text(symbol, style = androidx.compose.material3.MaterialTheme.typography.labelLarge) },
                     label = { Text(label) }
                 )
             }
@@ -61,8 +60,8 @@ fun AppNavigation(
                 NavigationBarItem(
                     selected = currentScreen == screen,
                     onClick = { onNavigate(screen) },
-                    icon = { Text(symbol) },
-                    label = { Text(label) }
+                    icon = { Text(symbol, style = androidx.compose.material3.MaterialTheme.typography.labelLarge) },
+                    label = { Text(label, maxLines = 1) }
                 )
             }
         }

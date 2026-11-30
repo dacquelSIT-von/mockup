@@ -1,99 +1,133 @@
-
 package com.example.mockup_mobapp.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mockup_mobapp.data.model.UserProfile
+import com.example.mockup_mobapp.ui.components.AppCard
+import com.example.mockup_mobapp.ui.components.StatusBadge
 
 @Composable
 fun MyAccountScreen(
     profile: UserProfile,
     onLogout: () -> Unit
 ) {
+    var showLogoutConfirmation by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-
-        Text(
-            text = "My Account",
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        // Profile Information
-        Card(
-            modifier = Modifier.fillMaxWidth()
+        Column(
+            modifier = Modifier
+                .widthIn(max = 720.dp)
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("My Account", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    text = "${profile.role.name.lowercase().replaceFirstChar { it.uppercase() }} Profile",
-                    style = MaterialTheme.typography.titleLarge
-                )
-
-                Text(
-                    text = profile.fullName,
-                    style = MaterialTheme.typography.headlineSmall
-                )
-
-                Text(
-                    text = "Account ID: ${profile.id}",
-                    style = MaterialTheme.typography.bodyMedium
+                    "Your Lost & Found profile",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        }
 
-        // Account Options
-        Text(
-            text = "Account Settings",
-            style = MaterialTheme.typography.titleLarge
-        )
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = profile.fullName.trim().split(Regex("\\s+")).take(2)
+                                .mapNotNull { it.firstOrNull()?.uppercase() }
+                                .joinToString(""),
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
 
-        OutlinedButton(
-            onClick = {},
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Edit Profile")
-        }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("Profile", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            profile.fullName,
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Role",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            StatusBadge(profile.role.name)
+                        }
+                    }
+                }
+            }
 
-        OutlinedButton(
-            onClick = {},
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Privacy and Safety")
-        }
-
-        OutlinedButton(
-            onClick = {},
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Help and Guidelines")
-        }
-
-        Text(
-            text = "Lost & Found SIT Dept.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Button(
-            onClick = onLogout,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.error
+            Text(
+                "Only profile details available to this account are shown here.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        ) {
-            Text("Logout")
+
+            OutlinedButton(
+                onClick = { showLogoutConfirmation = true },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Text("Log out")
+            }
         }
+    }
+
+    if (showLogoutConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showLogoutConfirmation = false },
+            title = { Text("Log out?") },
+            text = { Text("You will need to sign in again to access your account.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutConfirmation = false
+                        onLogout()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Log out")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutConfirmation = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }

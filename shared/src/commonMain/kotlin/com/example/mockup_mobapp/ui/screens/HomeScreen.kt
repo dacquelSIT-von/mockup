@@ -1,174 +1,210 @@
 package com.example.mockup_mobapp.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.example.mockup_mobapp.data.model.FoundItem
 import com.example.mockup_mobapp.domain.repository.FoundItemRepository
-
+import com.example.mockup_mobapp.ui.components.AppCard
+import com.example.mockup_mobapp.ui.components.StatusBadge
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun HomeScreen(
     repository: FoundItemRepository,
     onFindItem: () -> Unit = {},
     onReportItem: () -> Unit = {},
-    onProfile: () -> Unit = {}
-){
-    var recentItems by remember {
-        mutableStateOf<List<FoundItem>>(emptyList())
+    onProfile: () -> Unit = {},
+    showReportAction: Boolean = true,
+    onItemSelected: (FoundItem) -> Unit = {},
+    refreshSignal: Int = 0
+) {
+    var recentItems by remember { mutableStateOf<List<FoundItem>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var refreshKey by remember { mutableStateOf(0) }
+
+    LaunchedEffect(repository, refreshKey, refreshSignal) {
+        isLoading = true
+        errorMessage = null
+        try {
+            recentItems = repository.getFoundItems().take(3)
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            errorMessage = "Unable to load recent reports. Check your connection and try again."
+        } finally {
+            isLoading = false
+        }
     }
 
-    LaunchedEffect(repository) {
-        recentItems = repository.getFoundItems()
-            .take(3)
-    }
-
-    Scaffold(
-    ) { innerPadding ->
-
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+                .widthIn(max = 840.dp)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-
-            // App identity
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Welcome to Lost & Found",
-                    fontSize = 25.sp,
-                    fontWeight = FontWeight.Bold
+                    text = "Lost & Found",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.primary
                 )
+                Text(
+                    text = "SIT Department",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = "Find a lost item or help return something you found.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
-                Spacer(modifier = Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "How can we help?",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                OutlinedButton(onClick = onFindItem, modifier = Modifier.fillMaxWidth()) {
+                    Text("Find an Item")
+                }
+                if (showReportAction) {
+                    androidx.compose.material3.Button(
+                        onClick = onReportItem,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Report a Found Item")
+                    }
+                }
+            }
 
-                Surface(
-                    modifier = Modifier.size(110.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "L&F",
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                    Text(
+                        text = "Recent items",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onFindItem) {
+                        Text("Browse all")
+                    }
+                    TextButton(onClick = { refreshKey++ }) {
+                        Text("Refresh")
                     }
                 }
 
-                Text(
-                    text = "SIT LOST & FOUND",
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-            }
-
-            // Main actions
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "How can we help you today?",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium
-                )
-
-                Button(
-                    onClick = onFindItem,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Find an Item")
-                }
-
-                Button(
-                    onClick = onReportItem,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary
-                    )
-                ) {
-                    Text("Report a Found Item")
-                }
-            }
-
-            // Recently reported items
-            Text(
-                text = "Recently reported",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-            if (recentItems.isEmpty()) {
-                Text(
-                    text = "No reports have been submitted yet.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }else{
-                recentItems.forEach { item ->
-
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                when {
+                    isLoading -> AppCard(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(24.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-
-                            Box(
-                                modifier = Modifier
-                                    .size(75.dp)
-                                    .background(
-                                        MaterialTheme.colorScheme.surfaceVariant,
-                                        RoundedCornerShape(8.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("PHOTO", fontSize = 12.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator()
+                                Spacer(Modifier.width(12.dp))
+                                Text("Loading recent items…")
                             }
+                        }
+                    }
 
-                            Spacer(modifier = Modifier.width(16.dp))
+                    errorMessage != null -> AppCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("Recent items are unavailable", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                errorMessage!!,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(onClick = { refreshKey++ }) { Text("Try again") }
+                        }
+                    }
 
-                            Column {
+                    recentItems.isEmpty() -> AppCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("No recent reports", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Newly reported items will appear here.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(onClick = onFindItem) { Text("Browse items") }
+                        }
+                    }
+
+                    else -> recentItems.forEach { item ->
+                        AppCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { onItemSelected(item) }
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = item.itemName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    StatusBadge(item.status.name)
+                                }
                                 Text(
-                                    text = item.itemName,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
+                                    text = item.category,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary
                                 )
-
                                 Text(
-                                    text = "${item.location} • ${item.dateFound}",
-                                    fontSize = 13.sp,
+                                    text = "${item.location} · ${item.dateFound}",
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-
                                 Text(
                                     text = "View details →",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontSize = 13.sp
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }

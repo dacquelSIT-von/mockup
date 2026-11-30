@@ -24,7 +24,7 @@ fun main() = application {
     )
     Window(
         onCloseRequest = ::exitApplication,
-        title = "mockup_mobapp",
+        title = "Lost & Found SIT Dept.",
     ) {
         App(database)
     }
